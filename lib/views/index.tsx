@@ -3,9 +3,11 @@ import type { FC } from 'hono/jsx';
 import { config } from '@/config';
 import { getDebugInfo } from '@/utils/debug-info';
 import { gitDate, gitHash } from '@/utils/git-hash';
+import { toRFC822 } from '@/utils/time';
 import { Layout } from '@/views/layout';
 
-const startTime = Date.now();
+const startTime = performance.now();
+const getUptime = () => performance.now() - startTime;
 
 const Index: FC<{ debugQuery: string | undefined }> = ({ debugQuery }) => {
     const debug = getDebugInfo();
@@ -13,7 +15,7 @@ const Index: FC<{ debugQuery: string | undefined }> = ({ debugQuery }) => {
     const showDebug = !config.debugInfo || config.debugInfo === 'false' ? false : config.debugInfo === 'true' || config.debugInfo === debugQuery;
     const { disallowRobot, nodeName, cache } = config;
 
-    const duration = Date.now() - startTime;
+    const duration = getUptime();
 
     const info = {
         showDebug,
@@ -43,7 +45,7 @@ const Index: FC<{ debugQuery: string | undefined }> = ({ debugQuery }) => {
                 ? [
                       {
                           name: 'Git Date',
-                          value: gitDate.toUTCString(),
+                          value: toRFC822(gitDate),
                       },
                   ]
                 : []),
@@ -129,7 +131,7 @@ const Index: FC<{ debugQuery: string | undefined }> = ({ debugQuery }) => {
     return (
         <Layout>
             <div
-                className="pointer-events-none absolute w-full min-h-screen"
+                className="pointer-events-none absolute w-full min-h-screen dark:invert"
                 style={{
                     backgroundImage: `url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAzMiAzMicgd2lkdGg9JzMyJyBoZWlnaHQ9JzMyJyBmaWxsPSdub25lJyBzdHJva2U9J3JnYigxNSAyMyA0MiAvIDAuMDQpJz48cGF0aCBkPSdNMCAuNUgzMS41VjMyJy8+PC9zdmc+')`,
                     maskImage: 'linear-gradient(transparent, black, transparent)',
@@ -140,29 +142,32 @@ const Index: FC<{ debugQuery: string | undefined }> = ({ debugQuery }) => {
                 <h1 className="text-4xl font-bold">
                     Welcome to <span className="text-[#F5712C]">RSSHub</span>!
                 </h1>
-                <p className="text-xl font-medium text-zinc-600">The world's largest RSS Network.</p>
-                <p className="text-zinc-500">If you see this page, the RSSHub is successfully installed and working.</p>
+                <p className="text-xl font-medium text-zinc-600 dark:text-zinc-300">The world&apos;s largest RSS Network.</p>
+                <p className="text-zinc-500 dark:text-zinc-400">If you see this page, the RSSHub is successfully installed and working.</p>
                 <div className="font-bold space-x-4 text-sm">
-                    <a target="_blank" href="https://docs.rsshub.app">
-                        <button className="text-white bg-[#F5712C] hover:bg-[#DD4A15] py-2 px-4 rounded-full transition-colors">Home</button>
+                    <a target="_blank" rel="noreferrer" href="https://docs.rsshub.app">
+                        <button type="button" className="text-white bg-[#F5712C] hover:bg-[#DD4A15] py-2 px-4 rounded-full transition-colors">
+                            Home
+                        </button>
                     </a>
-                    <a target="_blank" href="https://github.com/DIYgod/RSSHub">
-                        <button className="bg-zinc-200 hover:bg-zinc-300 py-2 px-4 rounded-full transition-colors">GitHub</button>
+                    <a target="_blank" rel="noreferrer" href="https://github.com/DIYgod/RSSHub">
+                        <button type="button" className="bg-zinc-200 hover:bg-zinc-300 dark:bg-zinc-700 dark:hover:bg-zinc-600 py-2 px-4 rounded-full transition-colors">
+                            GitHub
+                        </button>
                     </a>
                 </div>
                 {info.showDebug ? (
                     <details className="text-xs w-96 !mt-8 max-h-[400px] overflow-auto">
                         <summary className="text-sm cursor-pointer">Debug Info</summary>
                         {info.debug.map((item) => (
-                            <div class="debug-item my-3 pl-8">
-                                <span class="debug-key w-32 text-right inline-block mr-2">{item.name}: </span>
-                                <span class="debug-value inline-block break-all align-top">{item.value}</span>
+                            <div className="debug-item my-3 pl-8">
+                                <span className="debug-key w-32 text-right inline-block mr-2">{item.name}: </span>
+                                <span className="debug-value inline-block break-all align-top">{item.value}</span>
                             </div>
                         ))}
                     </details>
                 ) : null}
             </div>
-
         </Layout>
     );
 };
