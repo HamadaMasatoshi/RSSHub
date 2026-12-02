@@ -5,7 +5,7 @@ import { config } from '@/config';
 import ConfigNotFoundError from '@/errors/types/config-not-found';
 import type { Route } from '@/types';
 import got from '@/utils/got';
-import { parseRelativeDate } from '@/utils/parse-date';
+import { parseRelativeDate } from '@/utils/time';
 
 const webUrl = 'https://www.manhuagui.com/user/book/shelf/1';
 
@@ -39,7 +39,7 @@ export const route: Route = {
     url: 'www.mhgui.com/user/book/shelf',
     description: `::: tip
 个人订阅需要自建
-环境变量需要添加 MHGUI\\_COOKIE
+环境变量需要添加 MHGUI_COOKIE
 :::`,
 };
 

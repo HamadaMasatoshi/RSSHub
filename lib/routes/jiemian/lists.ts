@@ -92,7 +92,7 @@ export const route: Route = {
 
 | [正午](https://www.jiemian.com/lists/53.html) | [箭厂](https://www.jiemian.com/video/lists/195_1.html) |
 | --------------------------------------------- | ------------------------------------------------------ |
-| 53                                            | video/lists/195\\_1                                     |
+| 53                                            | video/lists/195_1                                      |
 
 #### [快报](https://www.jiemian.com/lists/4.html)
 
@@ -125,7 +125,7 @@ async function handler(ctx: Context): Promise<Data> {
         const kuaixunResponse = await ofetch('https://papi.jiemian.com/page/api/kuaixun/getlistmore', {
             query: {
                 cid: kbId,
-                start_time: Math.floor(Date.now() / 1000),
+                start_time: Math.floor(Temporal.Now.instant().epochMilliseconds / 1000),
                 page: 1,
                 tagid: kbId.replace('kb', ''),
             },

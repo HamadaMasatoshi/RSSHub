@@ -1,10 +1,11 @@
-import { type CheerioAPI, load } from 'cheerio';
+import type { CheerioAPI } from 'cheerio';
+import { load } from 'cheerio';
 import { renderToString } from 'hono/jsx/dom/server';
 
 import type { DataItem } from '@/types';
 import cache from '@/utils/cache';
 import ofetch from '@/utils/ofetch';
-import { parseDate, parseRelativeDate } from '@/utils/parse-date';
+import { parseDate, parseRelativeDate } from '@/utils/time';
 
 export const parseSourceDate = (value?: string | number) => {
     if (value === undefined || value === '') {
@@ -56,10 +57,8 @@ async function processItem(item, ctx) {
     }
     let pubDate = parseSourceDate(item.pubTimeLong) ?? parseSourceDate(contentDetail.publishTime);
     if (!pubDate && contentDetail.pubTime) {
-        pubDate = parseRelativeDate(contentDetail.pubTime);
-        if (Number.isNaN(pubDate.getTime())) {
-            pubDate = undefined;
-        }
+        const relativeDate = parseRelativeDate(contentDetail.pubTime);
+        pubDate = Number.isNaN(relativeDate.getTime()) ? undefined : relativeDate;
     }
     const rssItem: DataItem = {
         title: contentDetail.name || contentDetail.shareName,
@@ -121,7 +120,7 @@ const ThepaperImageDetail = ({
     <>
         {images.map((image) => (
             <>
-                <figure class="wp-block-image size-full">
+                <figure className="wp-block-image size-full">
                     <img width={image.width} src={image.src} />
                 </figure>
                 <p>{image.description}</p>

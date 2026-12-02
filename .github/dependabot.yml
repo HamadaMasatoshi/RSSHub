@@ -33,7 +33,6 @@ updates:
           eslint:
               patterns:
                   - 'eslint'
-                  - '@eslint/*'
           hono:
               patterns:
                   - '@hono/*'
@@ -54,15 +53,12 @@ updates:
                   - 'oxfmt'
                   - 'oxlint'
                   - 'oxlint-plugin-eslint'
-                  - 'oxlint-tsgolint'
+                  - 'tsrs'
           proxy-agent:
               patterns:
                   - 'https-proxy-agent'
                   - 'pac-proxy-agent'
                   - 'socks-proxy-agent'
-          typescript-eslint:
-              patterns:
-                  - '@typescript-eslint/*'
           vitest:
               patterns:
                   - 'vitest'

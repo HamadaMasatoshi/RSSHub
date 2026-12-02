@@ -4,8 +4,8 @@ import { renderToString } from 'hono/jsx/dom/server';
 import InvalidParameterError from '@/errors/types/invalid-parameter';
 import type { Route } from '@/types';
 import ofetch from '@/utils/ofetch';
-import { parseDate } from '@/utils/parse-date';
 import { getRouteLimit } from '@/utils/route-limit';
+import { parseDate } from '@/utils/time';
 
 import { getSearchParams, rootUrl } from './utils';
 
@@ -59,7 +59,7 @@ export const route: Route = {
     url: 'cls.cn/telegraph',
     description: `| 看盘  | 公司         | 加红 | 提醒   | 基金 | 港美股 |
 | ----- | ------------ | ---- | ------ | ---- | ------ |
-| watch | announcement | red  | remind | fund | hk\\_us |`,
+| watch | announcement | red  | remind | fund | hk_us  |`,
 };
 
 async function handler(ctx: Context) {

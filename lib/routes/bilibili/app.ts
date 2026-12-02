@@ -1,7 +1,7 @@
 import InvalidParameterError from '@/errors/types/invalid-parameter';
 import type { Route } from '@/types';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
+import { parseDate } from '@/utils/time';
 
 const config = {
     android: '安卓版',
@@ -35,9 +35,9 @@ export const route: Route = {
     name: '更新情报',
     maintainers: ['nczitzk'],
     handler,
-    description: `| 安卓版  | iPhone 版 | iPad HD 版 | UWP 版 | TV 版            |
-| ------- | --------- | ---------- | ------ | ---------------- |
-| android | iphone    | ipad       | win    | android\\_tv\\_yst |`,
+    description: `| 安卓版  | iPhone 版 | iPad HD 版 | UWP 版 | TV 版          |
+| ------- | --------- | ---------- | ------ | -------------- |
+| android | iphone    | ipad       | win    | android_tv_yst |`,
 };
 
 async function handler(ctx) {

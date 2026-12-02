@@ -1,30 +1,27 @@
-import { createHash } from 'node:crypto';
+import { hash } from 'node:crypto';
 
 import type { Cheerio, CheerioAPI } from 'cheerio';
 import { load } from 'cheerio';
 import type { AnyNode } from 'domhandler';
 
 import { config } from '@/config';
-import type { DataItem } from '@/types';
 import cache from '@/utils/cache';
 import ofetch from '@/utils/ofetch';
 
 export const baseUrl = 'https://www.keke1.app';
 
 const solveChallenge = (html: string) => {
-    const strings = Array.from(html.match(/const a0_0x[0-9a-f]+=\[([^\]]+)\]/)?.[1].matchAll(/'([^']*)'/g) ?? [], (m) => m[1]);
+    const strings = Array.from(/const a0_0x[0-9a-f]+=\[([^\]]+)\]/.exec(html)?.[1].matchAll(/'([^']*)'/g) ?? [], (m) => m[1]);
     const challenge = strings.find((s) => /^[0-9A-F]{40}$/.test(s));
     const cookieName = strings.find((s) => s.endsWith('='));
-    const target = html.match(/s\[n1\]===(0x[0-9a-f]+)&&s\[n1\+0x1\]===(0x[0-9a-f]+)/);
+    const target = /s\[n1\]===(0x[0-9a-f]+)&&s\[n1\+0x1\]===(0x[0-9a-f]+)/.exec(html);
     if (!challenge || !cookieName || !target) {
         throw new Error('cdndefend format changed');
     }
     const offset = Number.parseInt(challenge[0], 16);
     const [b0, b1] = [Number(target[1]), Number(target[2])];
     for (let i = 0; i < 100_000_000; i++) {
-        const digest = createHash('sha1')
-            .update(challenge + i)
-            .digest();
+        const digest = hash('sha1', challenge + i, 'buffer');
         if (digest[offset] === b0 && digest[offset + 1] === b1) {
             return `${cookieName}${challenge}${i}`;
         }
@@ -80,5 +77,5 @@ export const fetchDetail = (item: { title?: string; link: string }) =>
                 .toArray()
                 .flatMap((el) => $(el).text().split(' / ')),
             description: `${poster ? `<img src="${new URL(poster, 'https://vres.cyscyy.com').href}">` : ''}<p>${$('.detail-desc p').text()}</p>${rows}`,
-        } as DataItem;
+        };
     });

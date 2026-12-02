@@ -13,13 +13,13 @@ const isRestId = (value: unknown): value is string => typeof value === 'string' 
 const getUserResult = (response: any) => {
     const errors = response?.errors;
     if (errors !== undefined && errors !== null && (!Array.isArray(errors) || errors.length > 0)) {
-        const codes = Array.isArray(errors) ? [...new Set(errors.map((error) => error?.code).filter((code) => Number.isSafeInteger(code)))] : [];
+        const codes = Array.isArray(errors) ? [...new Set(errors.map((error) => error?.code))] : [];
         throw new Error(`Twitter API user lookup failed${codes.length ? ` (codes: ${codes.join(', ')})` : ''}`);
     }
 
     // Some third-party providers return errors with HTTP 200 outside GraphQL.
     const code = response?.code;
-    if (Number.isSafeInteger(code) && code >= 400) {
+    if (code >= 400) {
         if (code === 404 && response.message === 'User not found') {
             throw new InvalidParameterError('Twitter API could not find this user');
         }
@@ -84,7 +84,7 @@ const getUserData = async (id: string) => {
 
 const cacheTryGet = async (_id, params, operationName, func) => {
     const user = await getUserData(_id);
-    return cache.tryGet(getTwitterUserCacheKey(user.rest_id, operationName, params), () => func(user.rest_id, params), config.cache.routeExpire, false);
+    return cache.tryGet(getTwitterUserCacheKey(user.rest_id, operationName, params), () => func(user.rest_id, params, user), config.cache.routeExpire, false);
 };
 
 const getUserTweets = (id: string, params?: ApiParams) =>
@@ -106,16 +106,22 @@ const getUserTweets = (id: string, params?: ApiParams) =>
     });
 
 const getUserTweetsAndReplies = (id: string, params?: ApiParams) =>
-    cacheTryGet(id, params, 'getUserTweetsAndReplies', async (id, params: ApiParams = {}) =>
+    cacheTryGet(id, params, 'getUserTweetsAndReplies', async (id, params: ApiParams = {}, user?: any) =>
         gatherLegacyFromData(
-            await paginationTweets('UserTweetsAndReplies', id, {
-                ...params,
-                count: params.count ?? 20,
-                includePromotedContent: true,
-                withCommunity: true,
-                withVoice: true,
-                withV2Timeline: true,
-            }),
+            await paginationTweets(
+                'UserTweetsAndReplies',
+                id,
+                {
+                    ...params,
+                    count: params.count ?? 20,
+                    includePromotedContent: true,
+                    withCommunity: true,
+                    withVoice: true,
+                    withV2Timeline: true,
+                },
+                undefined,
+                !user?.privacy?.protected && (user?.tweet_counts?.tweets ?? user?.legacy?.statuses_count ?? 0) > 0
+            ),
             ['profile-conversation-'],
             id
         )

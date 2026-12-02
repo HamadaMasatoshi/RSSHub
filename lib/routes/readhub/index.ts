@@ -2,8 +2,8 @@ import { load } from 'cheerio';
 
 import type { Language, Route } from '@/types';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
 import { getRouteLimit } from '@/utils/route-limit';
+import { parseDate } from '@/utils/time';
 
 import { renderDescription } from './templates/description';
 import { apiTopicUrl, processItems, rootUrl } from './util';
@@ -24,9 +24,9 @@ export const route: Route = {
     name: '分类',
     maintainers: ['WhiteWorld', 'nczitzk', 'Fatpandac'],
     handler,
-    description: `| 热门话题 | 科技动态 | 医疗产业 | 财经快讯           |
-| -------- | -------- | -------- | ------------------ |
-|          | news     | medical  | financial\\_express |`,
+    description: `| 热门话题 | 科技动态 | 医疗产业 | 财经快讯          |
+| -------- | -------- | -------- | ----------------- |
+|          | news     | medical  | financial_express |`,
 };
 
 async function handler(ctx) {

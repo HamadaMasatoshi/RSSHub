@@ -40,7 +40,7 @@ async function handler(ctx: Context) {
     const limit = getRouteLimit(ctx, 9);
     const pageId = /^\d+$/.test(id)
         ? id
-        : ((await cache.tryGet(`facebook:page:${id}`, async () => {
+        : ((await cache.tryGet(`facebook:page-id:${id}`, async () => {
               const html = await ofetch(`${baseUrl}/plugins/page.php`, { query: { href: `${baseUrl}/${id}/` } });
               const pageId = html.match(/initializeClickLoggers",\[[^\]]*\],\[false,"(\d+)"/)?.[1] ?? html.match(/"pageID":"(\d+)"/)?.[1];
               if (!pageId) {
@@ -65,12 +65,12 @@ async function handler(ctx: Context) {
         limit
     );
 
-    const actor = stories[0]?.comet_sections.content.story.actors[0];
+    const actor = stories[0].comet_sections.content.story.actors[0];
 
     return {
-        title: actor?.name ?? `Facebook Page ${id}`,
-        link: actor?.url ?? `${baseUrl}/${id}`,
-        image: actor?.profile_picture.uri,
+        title: actor.name,
+        link: actor.url,
+        image: actor.profile_picture.uri,
         item: storiesToItems(stories),
     };
 }

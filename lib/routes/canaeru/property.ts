@@ -1,13 +1,13 @@
 import { load } from 'cheerio';
+import { FetchError } from 'ofetch';
 
 import type { ListingExtra } from '@/routes/temposmart/utils';
 import { clean, normalizeFloor, parseArea, parseCondition, parseJpy, parseMonths, parseMonthsSum, parseWalkMin, parseWard, parseYmd, summarize, tsuboUnit } from '@/routes/temposmart/utils';
 import type { Data, DataItem, Route } from '@/types';
 import cache from '@/utils/cache';
 import ofetch from '@/utils/ofetch';
-import { parseDate } from '@/utils/parse-date';
 import { getRouteLimit } from '@/utils/route-limit';
-import timezone from '@/utils/timezone';
+import { parseDate } from '@/utils/time';
 
 const HOST = 'https://canaeru.usen.com';
 const DEFAULT_LIMIT = 10;
@@ -97,8 +97,7 @@ const parseList = (html: string): ListCard[] => {
             };
             // `<br>` separates 駅 from 徒歩, and cheerio's .text() would run them together.
             const stationEl = th('最寄駅');
-            const stationHtml = stationEl ? $(stationEl).next('td').html() : null;
-            const stationText = value(stationHtml?.replaceAll(/<br\s*\/?>/gi, ' ').replaceAll(/<[^>]+>/g, '') ?? null);
+            const stationText = stationEl ? value($(stationEl).next('td').find('br').replaceWith(' ').end().text()) : null;
 
             const raw: ListingExtra['raw'] = {
                 address: cell('住所'),
@@ -207,11 +206,19 @@ const mergeDetail = (base: ListingExtra, d: DetailFields): ListingExtra => ({
 });
 
 const enrich = async (card: ListCard): Promise<ListingExtra> => {
-    const html = await ofetch(card.link);
-    return mergeDetail(card.extra, parseDetail(html));
+    try {
+        const html = await ofetch(card.link);
+        return mergeDetail(card.extra, parseDetail(html));
+    } catch (error) {
+        // the site can list a property whose detail page is gone, keep the list fields then
+        if (error instanceof FetchError && error.response?.status === 404) {
+            return card.extra;
+        }
+        throw error;
+    }
 };
 
-export const handler = async (ctx): Promise<Data> => {
+const handler = async (ctx): Promise<Data> => {
     const pref: string = ctx.req.param('pref') ?? 'tokyo';
     const prefecture = PREFECTURES.find((p) => p.slug === pref);
     if (!prefecture) {
@@ -240,7 +247,7 @@ export const handler = async (ctx): Promise<Data> => {
                     title: card.title,
                     link: card.link,
                     guid: card.link,
-                    pubDate: extra.listed_at === null ? undefined : timezone(parseDate(extra.listed_at, 'YYYY-MM-DD'), 9),
+                    pubDate: extra.listed_at === null ? undefined : parseDate(extra.listed_at, 'YYYY-MM-DD', 9),
                     description: summarize(extra),
                     image: card.image,
                     _extra: extra,

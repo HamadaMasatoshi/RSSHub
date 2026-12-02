@@ -8,13 +8,12 @@ import type { Data, DataItem, Language, Route } from '@/types';
 import { ViewType } from '@/types';
 import cache from '@/utils/cache';
 import ofetch from '@/utils/ofetch';
-import { parseDate } from '@/utils/parse-date';
 import { getRouteLimit } from '@/utils/route-limit';
-import timezone from '@/utils/timezone';
+import { compareDates, parseDate } from '@/utils/time';
 
 import { renderDescription } from './templates/description';
 
-export const handler = async (ctx: Context): Promise<Data> => {
+const handler = async (ctx: Context): Promise<Data> => {
     const { category = 'zxyw' } = ctx.req.param();
     const requestedLimit = ctx.req.query('limit');
     const limit = getRouteLimit(ctx, 11);
@@ -38,7 +37,7 @@ export const handler = async (ctx: Context): Promise<Data> => {
     const language = $('html').prop('lang') as Language;
 
     let items: DataItem[] = $('ul.xw_list li')
-        .filter((_, item) => ($(item).find('a').first().prop('href') ?? '').trim().length > 0)
+        .filter((_, item) => ($(item).find('a').prop('href') ?? '').trim().length > 0)
         .toArray()
         .map((item): DataItem => {
             const $item: Cheerio<Element> = $(item);
@@ -50,13 +49,13 @@ export const handler = async (ctx: Context): Promise<Data> => {
                 .remove();
             const title: string = aEl.prop('title') ?? aEl.text();
 
-            const dateMatch = title.match(/(\d{4}-\d{2}-\d{2})$/);
+            const dateMatch = /\d{4}-\d{2}-\d{2}$/.exec(title);
             let pubDate;
 
             if (dateMatch) {
-                pubDate = timezone(parseDate(dateMatch[0]), 8);
+                pubDate = parseDate(dateMatch[0], 8);
             } else {
-                pubDate = spanText ? timezone(parseDate(spanText), 8) : undefined;
+                pubDate = spanText ? parseDate(spanText, 8) : undefined;
             }
 
             const description: string = renderDescription({
@@ -90,7 +89,7 @@ export const handler = async (ctx: Context): Promise<Data> => {
         });
 
     if (requestedLimit && limit > 0 && ctx.req.query('sorted') !== 'false') {
-        items.sort((a, b) => +new Date(b.pubDate || 0) - +new Date(a.pubDate || 0));
+        items.sort((a, b) => compareDates(b.pubDate, a.pubDate));
     }
     items = items.slice(0, limit);
 
@@ -118,7 +117,7 @@ export const handler = async (ctx: Context): Promise<Data> => {
                     });
 
                     const detailDate = $$('span.fb em').text();
-                    const pubDate = detailDate ? timezone(parseDate(detailDate), 8) : item.pubDate;
+                    const pubDate = detailDate ? parseDate(detailDate, 8) : item.pubDate;
 
                     return {
                         title: detailTitle || item.title, // Use original title as fallback
@@ -183,9 +182,9 @@ export const route: Route = {
 
 #### [党建园地](https://www.chinacdc.cn/dqgz/djgz/)
 
-| [党建工作](https://www.chinacdc.cn/dqgz/djgz/)     | [廉政文化](https://www.chinacdc.cn/dqgz/djgz_13611/)            | [工会工作](https://www.chinacdc.cn/dqgz/ghgz/)     | [团青工作](https://www.chinacdc.cn/dqgz/tqgz/)     | [理论学习](https://www.chinacdc.cn/dqgz/tqgz_13618/)            |
-| -------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------- |
-| [dqgz/djgz](https://rsshub.app/chinacdc/dqgz/djgz) | [dqgz/djgz\\_13611](https://rsshub.app/chinacdc/dqgz/djgz_13611) | [dqgz/ghgz](https://rsshub.app/chinacdc/dqgz/ghgz) | [dqgz/tqgz](https://rsshub.app/chinacdc/dqgz/tqgz) | [dqgz/tqgz\\_13618](https://rsshub.app/chinacdc/dqgz/tqgz_13618) |
+| [党建工作](https://www.chinacdc.cn/dqgz/djgz/)     | [廉政文化](https://www.chinacdc.cn/dqgz/djgz_13611/)           | [工会工作](https://www.chinacdc.cn/dqgz/ghgz/)     | [团青工作](https://www.chinacdc.cn/dqgz/tqgz/)     | [理论学习](https://www.chinacdc.cn/dqgz/tqgz_13618/)           |
+| -------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------- |
+| [dqgz/djgz](https://rsshub.app/chinacdc/dqgz/djgz) | [dqgz/djgz_13611](https://rsshub.app/chinacdc/dqgz/djgz_13611) | [dqgz/ghgz](https://rsshub.app/chinacdc/dqgz/ghgz) | [dqgz/tqgz](https://rsshub.app/chinacdc/dqgz/tqgz) | [dqgz/tqgz_13618](https://rsshub.app/chinacdc/dqgz/tqgz_13618) |
 
 #### [疾控应急](https://www.chinacdc.cn/jkyj/)
 
@@ -229,11 +228,11 @@ export const route: Route = {
 
 | [全国法定传染病疫情情况](https://www.chinacdc.cn/jksj/jksj01/) | [全国新型冠状病毒感染疫情情况](https://www.chinacdc.cn/jksj/xgbdyq/) | [重点传染病和突发公共卫生事件风险评估报告](https://www.chinacdc.cn/jksj/jksj02/) | [全球传染病事件风险评估报告](https://www.chinacdc.cn/jksj/jksj03/) | [全国预防接种异常反应监测信息概况](https://www.chinacdc.cn/jksj/jksj04_14209/) |
 | -------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| [jksj/jksj01](https://rsshub.app/chinacdc/jksj/jksj01)         | [jksj/xgbdyq](https://rsshub.app/chinacdc/jksj/xgbdyq)               | [jksj/jksj02](https://rsshub.app/chinacdc/jksj/jksj02)                           | [jksj/jksj03](https://rsshub.app/chinacdc/jksj/jksj03)             | [jksj/jksj04\\_14209](https://rsshub.app/chinacdc/jksj/jksj04_14209)            |
+| [jksj/jksj01](https://rsshub.app/chinacdc/jksj/jksj01)         | [jksj/xgbdyq](https://rsshub.app/chinacdc/jksj/xgbdyq)               | [jksj/jksj02](https://rsshub.app/chinacdc/jksj/jksj02)                           | [jksj/jksj03](https://rsshub.app/chinacdc/jksj/jksj03)             | [jksj/jksj04_14209](https://rsshub.app/chinacdc/jksj/jksj04_14209)             |
 
-| [流感监测周报](https://www.chinacdc.cn/jksj/jksj04_14249/)          | [全国急性呼吸道传染病哨点监测情况](https://www.chinacdc.cn/jksj/jksj04_14275/) | [健康报告](https://www.chinacdc.cn/jksj/jksj04/)       |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------ |
-| [jksj/jksj04\\_14249](https://rsshub.app/chinacdc/jksj/jksj04_14249) | [jksj/jksj04\\_14275](https://rsshub.app/chinacdc/jksj/jksj04_14275)            | [jksj/jksj04](https://rsshub.app/chinacdc/jksj/jksj04) |
+| [流感监测周报](https://www.chinacdc.cn/jksj/jksj04_14249/)         | [全国急性呼吸道传染病哨点监测情况](https://www.chinacdc.cn/jksj/jksj04_14275/) | [健康报告](https://www.chinacdc.cn/jksj/jksj04/)       |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| [jksj/jksj04_14249](https://rsshub.app/chinacdc/jksj/jksj04_14249) | [jksj/jksj04_14275](https://rsshub.app/chinacdc/jksj/jksj04_14275)             | [jksj/jksj04](https://rsshub.app/chinacdc/jksj/jksj04) |
 
 #### [健康科普](https://www.chinacdc.cn/jkkp/)
 

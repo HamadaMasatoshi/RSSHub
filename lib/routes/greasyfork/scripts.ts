@@ -2,7 +2,7 @@ import { load } from 'cheerio';
 
 import type { Route } from '@/types';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
+import { parseDate } from '@/utils/time';
 
 export const route: Route = {
     path: ['/:language/:domain?', '/scripts/sort/:sort/:language?'],
@@ -29,14 +29,14 @@ export const route: Route = {
     name: 'Script Update',
     maintainers: ['imlonghao', 'miles170'],
     handler,
-    description: `| Sort            | Description    |
-| --------------- | -------------- |
-| today           | Daily installs |
-| total\\_installs | Total installs |
-| ratings         | Ratings        |
-| created         | Created date   |
-| updated         | Updated date   |
-| name            | Name           |`,
+    description: `| Sort           | Description    |
+| -------------- | -------------- |
+| today          | Daily installs |
+| total_installs | Total installs |
+| ratings        | Ratings        |
+| created        | Created date   |
+| updated        | Updated date   |
+| name           | Name           |`,
 };
 
 async function handler(ctx) {
@@ -64,14 +64,12 @@ async function handler(ctx) {
         item: list?.toArray().map((item) => {
             const $item = $(item);
             const h2 = $item.find('h2');
-            const created = $item.find('.script-list-created-date relative-time').attr('datetime');
-            const updated = $item.find('.script-list-updated-date relative-time').attr('datetime');
             return {
                 title: h2.find('a').text(),
                 description: h2.find('.description').text(),
                 link: new URL(h2.find('a').attr('href')!, 'https://greasyfork.org').href,
-                pubDate: created ? parseDate(created) : undefined,
-                updated: updated ? parseDate(updated) : undefined,
+                pubDate: parseDate($item.find('.script-list-created-date relative-time').attr('datetime')!),
+                updated: parseDate($item.find('.script-list-updated-date relative-time').attr('datetime')!),
                 author: $item
                     .find('.script-list-author a')
                     .toArray()

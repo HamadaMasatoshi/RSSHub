@@ -4,7 +4,7 @@ import pMap from 'p-map';
 import type { Route } from '@/types';
 import cache from '@/utils/cache';
 import ofetch from '@/utils/ofetch';
-import { parseDate } from '@/utils/parse-date';
+import { parseDate } from '@/utils/time';
 
 interface MsnCard {
     id?: string;
@@ -30,14 +30,14 @@ interface MsnFeedResponse {
 const apiKey = '0QfOX3Vn51YCzitbLaRkTTBadtWpgTN8NZLW0C1SEM';
 const fetchedArticleContentHtmlImgRegex = /<img data-reference="image" data-document-id="cms\/api\/amp\/image\/([A-Za-z0-9]+)"[^>]*>/g;
 
-// 清理 URL 追踪参数 (保留完整路径，确保 Telegram / 微信等平台能正常生成网页预览卡片)
+// 清理 URL 追踪参数（保留完整路径，确保 Telegram / 微信等平台能正常生成网页预览卡片）
 const cleanUrl = (rawUrl?: string): string => {
     if (!rawUrl) {
         return '';
     }
     try {
         const urlObj = new URL(rawUrl);
-        urlObj.search = ''; // 移除 ?ocid=... 等全部追踪参数
+        urlObj.search = '';
         return urlObj.toString();
     } catch {
         return rawUrl.split('?')[0];
@@ -86,7 +86,7 @@ export const route: Route = {
                 const parsedSettings = JSON.parse(dataClientSettings);
                 requestMuid = parsedSettings.fd_muid || '';
             } catch {
-                // 忽略解析错误
+                // 忽略解析错误，走正则兜底
             }
         }
         if (!requestMuid) {
@@ -105,13 +105,13 @@ export const route: Route = {
         const maxPages = 5;
         let currentApiUrl: string | undefined = firstApiUrl;
         let pageCount = 0;
-        let rawCards: MsnCard[] = [];
+        const rawCards: MsnCard[] = [];
 
         while (currentApiUrl && pageCount < maxPages) {
             try {
                 const pageResponse = await ofetch<MsnFeedResponse>(currentApiUrl);
                 const cards = pageResponse.sections?.[0]?.cards ?? [];
-                rawCards = [...rawCards, ...cards];
+                rawCards.push(...cards);
                 currentApiUrl = pageResponse.nextPageUrl;
                 pageCount++;
             } catch {
@@ -126,7 +126,8 @@ export const route: Route = {
         const items = await pMap(
             rawCards,
             async (card) => {
-                let articleContentHtml = card.body || card.abstract || '';
+                const fallbackHtml = card.body || card.abstract || '';
+                let articleContentHtml = fallbackHtml;
 
                 let rawId = card.id || card.articleId;
                 if (!rawId && card.url) {
@@ -140,19 +141,22 @@ export const route: Route = {
                     const cleanId = rawId.replace(/^ar-/, '');
                     const articleDetailUrl = `https://assets.msn.com/content/view/v2/Detail/${market}/${cleanId}`;
                     try {
-                        const fetchedArticleContentHtml = await cache.tryGet(articleDetailUrl, async () => {
+                        const cachedHtml = await cache.get(articleDetailUrl);
+                        if (typeof cachedHtml === 'string' && cachedHtml) {
+                            articleContentHtml = cachedHtml;
+                        } else {
                             const articleData = await ofetch<{ body?: string }>(articleDetailUrl);
-                            return articleData?.body ?? '';
-                        });
-
-                        if (fetchedArticleContentHtml) {
-                            articleContentHtml = fetchedArticleContentHtml.replaceAll(
-                                fetchedArticleContentHtmlImgRegex,
-                                '<img src="https://img-s-msn-com.akamaized.net/tenant/amp/entityid/$1.img">'
-                            );
+                            if (articleData?.body) {
+                                const formattedHtml = articleData.body.replaceAll(
+                                    fetchedArticleContentHtmlImgRegex,
+                                    '<img src="https://img-s-msn-com.akamaized.net/tenant/amp/entityid/$1.img">'
+                                );
+                                await cache.set(articleDetailUrl, formattedHtml);
+                                articleContentHtml = formattedHtml;
+                            }
                         }
                     } catch {
-                        // 异常时保留默认摘要
+                        articleContentHtml = fallbackHtml;
                     }
                 }
 

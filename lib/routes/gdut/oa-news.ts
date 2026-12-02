@@ -6,9 +6,8 @@ import InvalidParameterError from '@/errors/types/invalid-parameter';
 import type { DataItem, Route } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
 import { getRouteLimit } from '@/utils/route-limit';
-import timezone from '@/utils/timezone';
+import { parseDate } from '@/utils/time';
 
 const site = 'https://oas.gdut.edu.cn/seeyon';
 const typeMap = {
@@ -75,14 +74,14 @@ export const route: Route = {
     url: 'oas.gdut.edu.cn/seeyon',
     description: `学校可能会因为 IP 来源非学校而做出一定的限制，建议在校内网络环境下使用 RSS 阅读器订阅。
 
-| 类型     | 参数           | 可能需要校内访问 |
-| -------- | -------------- | ---------------- |
-| 部处简讯 | department     | 是               |
-| 学院简讯 | academy        | 是               |
-| 校内通知 | notice         | 是               |
-| 公示公告 | announcement   | 是               |
-| 招标结果 | tender\\_result | 否               |
-| 招标公告 | tender\\_invite | 否               |`,
+| 类型     | 参数          | 可能需要校内访问 |
+| -------- | ------------- | ---------------- |
+| 部处简讯 | department    | 是               |
+| 学院简讯 | academy       | 是               |
+| 校内通知 | notice        | 是               |
+| 公示公告 | announcement  | 是               |
+| 招标结果 | tender_result | 否               |
+| 招标公告 | tender_invite | 否               |`,
 };
 
 async function handler(ctx) {
@@ -117,14 +116,14 @@ async function handler(ctx) {
         title: item.title,
         guid: item.id,
         link: site + '/newsData.do?method=newsView&newsId=' + item.id,
-        pubDate: timezone(parseDate(item.publishDate), 8),
+        pubDate: parseDate(item.publishDate, 8),
         author: item.publishUserDepart,
         category: item.typeName,
     }));
     const limit = getRouteLimit(ctx);
-    if (limit && (ctx.req.query('sorted') === 'false' || articles.every((item) => item.pubDate instanceof Date && Number.isFinite(item.pubDate.getTime())))) {
+    if (limit) {
         if (ctx.req.query('sorted') !== 'false') {
-            articles.sort((a, b) => (b.pubDate as Date).getTime() - (a.pubDate as Date).getTime());
+            articles.sort((a, b) => Temporal.Instant.compare(b.pubDate as Temporal.Instant, a.pubDate as Temporal.Instant));
         }
         articles = articles.slice(0, limit);
     }

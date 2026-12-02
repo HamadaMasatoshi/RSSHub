@@ -1,11 +1,10 @@
-import { type Cheerio, type CheerioAPI, load } from 'cheerio';
-import { type AnyNode, cloneNode, Document } from 'domhandler';
+import { load } from 'cheerio';
 import pMap from 'p-map';
 
 import type { DataItem, Route } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
+import { parseDate } from '@/utils/time';
 
 const baseUrl = 'https://cs.xidian.edu.cn';
 const struct = {
@@ -76,15 +75,15 @@ export const route: Route = {
     url: 'cs.xidian.edu.cn',
     maintainers: ['ZiHao256'],
     handler,
-    description: `| 文章来源                                      | 参数         |
-| --------------------------------------------- | ------------ |
-| ✅主页 - 学院新闻                             | xyxw         |
-| ✅主页 - 通知公告                             | tzgg         |
-| ✅主页 - 交流合作                             | jlhz1        |
-| ✅主页 - 人事人才                             | rsrc         |
-| ✅主页 - 本科生教育 / 本科教育 - 教学新闻     | bkjy\\_jxxw   |
-| ✅主页 - 研究生教育 / 研究生教育 - 研究生通知 | yjsjy\\_yjstz |
-| ✅主页 - 就业招聘                             | jyzhaop      |`,
+    description: `| 文章来源                                      | 参数        |
+| --------------------------------------------- | ----------- |
+| ✅主页 - 学院新闻                             | xyxw        |
+| ✅主页 - 通知公告                             | tzgg        |
+| ✅主页 - 交流合作                             | jlhz1       |
+| ✅主页 - 人事人才                             | rsrc        |
+| ✅主页 - 本科生教育 / 本科教育 - 教学新闻     | bkjy_jxxw   |
+| ✅主页 - 研究生教育 / 研究生教育 - 研究生通知 | yjsjy_yjstz |
+| ✅主页 - 就业招聘                             | jyzhaop     |`,
     radar: [
         {
             source: ['cs.xidian.edu.cn/'],
@@ -108,27 +107,24 @@ async function handler(ctx) {
         });
     items = await pMap(
         items,
-        (item) =>
-            mapResolvedValue(
-                cache.tryGet(`xidian:cs:content:v2:${item.link}`, async () => {
-                    const detailResponse = await got(item.link, {
-                        headers: {
-                            referer: url,
-                        },
+        async (item) => {
+            const detail = await cache.tryGet(`xidian:cs:content:v2:${item.link}`, async () => {
+                const detailResponse = await got(item.link, {
+                    headers: {
+                        referer: url,
+                    },
+                });
+                const content = load(detailResponse.data);
+                const body = content('[name="_newscontent_fromname"] .v_news_content');
+                content('[name="_newscontent_fromname"] a[href*="download.jsp"]')
+                    .filter((_, attachment) => !content(attachment).closest('.v_news_content').length)
+                    .each((_, attachment) => {
+                        body.append(content('<p/>').append(attachment));
                     });
-                    const content = load(detailResponse.data);
-                    const body = content('[name="_newscontent_fromname"] .v_news_content').first();
-                    content('[name="_newscontent_fromname"] a[href*="download.jsp"]')
-                        .filter((_, attachment) => !content(attachment).closest('.v_news_content').length)
-                        .each((_, attachment) => {
-                            const attachmentWrapper1 = content('<p/>');
-                            attachmentWrapper1.append(copyContent(content(attachment), content));
-                            body.append(attachmentWrapper1);
-                        });
-                    return { description: body.html() ?? undefined };
-                }),
-                (detail) => ({ ...item, ...detail })
-            ),
+                return { description: body.html() };
+            });
+            return { ...item, ...detail };
+        },
         { concurrency: 3, stopOnError: false }
     );
     return {
@@ -136,16 +132,4 @@ async function handler(ctx) {
         link: url,
         item: items,
     };
-}
-async function mapResolvedValue<T, U>(promise: Promise<T>, mapper: (value: T) => U | Promise<U>): Promise<U> {
-    const value = await promise;
-    return mapper(value);
-}
-function copyContent<T extends AnyNode>(selection: Cheerio<T>, $: CheerioAPI): Cheerio<T> {
-    const nodes = selection.toArray().map((node) => cloneNode(node, true));
-    const root = new Document(nodes);
-    for (const node of nodes) {
-        node.parent = root;
-    }
-    return $(nodes);
 }

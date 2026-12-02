@@ -3,8 +3,7 @@ import pMap from 'p-map';
 
 import type { Route } from '@/types';
 import cache from '@/utils/cache';
-import { parseDate } from '@/utils/parse-date';
-import timezone from '@/utils/timezone';
+import { parseDate } from '@/utils/time';
 
 import { getContent } from './utils';
 
@@ -34,7 +33,7 @@ export const route: Route = {
     handler,
     description: `| 首页通知公告 | 首页新闻动态 | 最新通知 | 招生信息 | 培养信息 | 学术活动 |
 | ------------ | ------------ | -------- | -------- | -------- | -------- |
-| sytzgg\\_4568 | sytzgg       | 14686    | 14687    | 14688    | xshdggl  |`,
+| sytzgg_4568  | sytzgg       | 14686    | 14687    | 14688    | xshdggl  |`,
 };
 
 async function handler(ctx) {
@@ -62,7 +61,7 @@ async function handler(ctx) {
             return {
                 title: $(item).find('a').attr('title') || $(item).find('a').text(),
                 description: desc,
-                pubDate: timezone(parseDate($(item).find('span').text(), 'YYYY-MM-DD'), 8),
+                pubDate: parseDate($(item).find('span').text(), 'YYYY-MM-DD', 8),
                 link: url,
             };
         },

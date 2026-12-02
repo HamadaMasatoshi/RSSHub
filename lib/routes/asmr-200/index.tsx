@@ -3,8 +3,7 @@ import { renderToString } from 'hono/jsx/dom/server';
 import type { Result, Work } from '@/routes/asmr-200/type';
 import type { DataItem, Route } from '@/types';
 import ofetch from '@/utils/ofetch';
-import { parseDate } from '@/utils/parse-date';
-import timezone from '@/utils/timezone';
+import { parseDate } from '@/utils/time';
 
 const render = (work: Work, link: string) =>
     renderToString(
@@ -58,9 +57,9 @@ export const route: Route = {
     name: '最新收录',
     maintainers: ['hualiong'],
     url: 'asmr-200.com',
-    description: `| 发售日期 | 收录日期     | 销量      | 价格  | 评价               | 随机   | RJ 号 |
-| -------- | ------------ | --------- | ----- | ------------------ | ------ | ----- |
-| release  | create\\_date | dl\\_count | price | rate\\_average\\_2dp | random | id    |`,
+    description: `| 发售日期 | 收录日期    | 销量     | 价格  | 评价             | 随机   | RJ 号 |
+| -------- | ----------- | -------- | ----- | ---------------- | ------ | ----- |
+| release  | create_date | dl_count | price | rate_average_2dp | random | id    |`,
     handler: async (ctx) => {
         const { order = 'create_date', sort = 'desc', subtitle = '0' } = ctx.req.param();
         const res = await ofetch<Result>('https://api.asmr-200.com/api/works', { query: { order, sort, page: 1, subtitle } });
@@ -74,7 +73,7 @@ export const route: Route = {
                 image: each.mainCoverUrl,
                 author: each.name,
                 link: `https://asmr-200.com/work/${each.source_id}`,
-                pubDate: timezone(parseDate(each.release, 'YYYY-MM-DD'), 8),
+                pubDate: parseDate(each.release, 'YYYY-MM-DD', 8),
                 category,
                 description: render(each, `https://asmr-200.com/work/${each.source_id}`),
             };

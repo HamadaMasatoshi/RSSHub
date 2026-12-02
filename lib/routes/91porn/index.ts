@@ -3,7 +3,7 @@ import { load } from 'cheerio';
 import type { DataItem, Route } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
+import { parseDate } from '@/utils/time';
 
 import { renderIndexDescription } from './templates/index';
 import { domainValidation, isSiteLink } from './utils';
@@ -34,7 +34,7 @@ export const route: Route = {
     url: '91porn.com/index.php',
     description: `| English | 简体中文 | 繁體中文 |
 | ------- | -------- | -------- |
-| en\\_US  | cn\\_CN   | zh\\_ZH   |`,
+| en_US   | cn_CN    | zh_ZH    |`,
 };
 
 async function handler(ctx) {

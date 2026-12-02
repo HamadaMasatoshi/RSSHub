@@ -5,7 +5,7 @@ import InvalidParameterError from '@/errors/types/invalid-parameter';
 import type { DataItem, Route } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
+import { parseDate } from '@/utils/time';
 
 const rootUrl = 'https://www.hellobtc.com';
 
@@ -49,9 +49,9 @@ export const route: Route = {
     name: '科普',
     maintainers: ['Fatpandac'],
     handler,
-    description: `| latest | bitcoin | ethereum | defi | inter\\_blockchain | mining | safety | satoshi\\_nakamoto | public\\_blockchain |
-| ------ | ------- | -------- | ---- | ----------------- | ------ | ------ | ----------------- | ------------------ |
-| 最新   | 比特币  | 以太坊   | DeFi | 跨链              | 挖矿   | 安全   | 中本聪            | 公链               |`,
+    description: `| latest | bitcoin | ethereum | defi | inter_blockchain | mining | safety | satoshi_nakamoto | public_blockchain |
+| ------ | ------- | -------- | ---- | ---------------- | ------ | ------ | ---------------- | ----------------- |
+| 最新   | 比特币  | 以太坊   | DeFi | 跨链             | 挖矿   | 安全   | 中本聪           | 公链              |`,
 };
 
 async function handler(ctx) {
@@ -81,9 +81,7 @@ async function handler(ctx) {
 
                 const published = detailResponse.data.match(/\bvar\s+ct\s*=\s*["'](\d+)["']/)?.[1];
                 item.pubDate = published ? parseDate(published, 'X') : undefined;
-                item.description = content('#js_content')
-                    .html()!
-                    .replaceAll(/(<img.*?)data-src(.*?>)/g, '$1src$2');
+                item.description = content('#js_content').html();
 
                 return item;
             }),

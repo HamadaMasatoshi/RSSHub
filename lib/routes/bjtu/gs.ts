@@ -4,8 +4,7 @@ import InvalidParameterError from '@/errors/types/invalid-parameter';
 import type { DataItem, Route } from '@/types';
 import cache from '@/utils/cache';
 import ofetch from '@/utils/ofetch';
-import { parseDate } from '@/utils/parse-date';
-import timezone from '@/utils/timezone';
+import { parseDate } from '@/utils/time';
 
 const rootURL = 'https://gs.bjtu.edu.cn';
 const title = ' - 北京交通大学研究生院';
@@ -24,7 +23,7 @@ const getItem = (item: DataItem & { link: string }) =>
     cache.tryGet(item.link, async () => {
         const response = await ofetch(item.link);
         const $ = load(response);
-        return { ...item, description: $('.articleDiv').html() ?? undefined };
+        return { ...item, description: $('.articleDiv').html() };
     });
 
 export const route: Route = {
@@ -48,20 +47,20 @@ export const route: Route = {
     name: '研究生院',
     maintainers: ['E1nzbern'],
     handler,
-    description: `| 文章来源            | 参数       |
-| ------------------- | ---------- |
-| 通知公告\\_招生      | noti\\_zs   |
-| 通知公告            | noti       |
-| 新闻动态            | news       |
-| 培养                | py         |
-| 学位                | xw         |
-| 博士招生 - 招生专题 | bszs\\_zszt |
-| 硕士招生 - 招生专题 | sszs\\_zszt |
-| 招生简章 - 招生专题 | zsjz\\_zszt |
+    description: `| 文章来源            | 参数      |
+| ------------------- | --------- |
+| 通知公告_招生       | noti_zs   |
+| 通知公告            | noti      |
+| 新闻动态            | news      |
+| 培养                | py        |
+| 学位                | xw        |
+| 博士招生 - 招生专题 | bszs_zszt |
+| 硕士招生 - 招生专题 | sszs_zszt |
+| 招生简章 - 招生专题 | zsjz_zszt |
 
 ::: tip
-文章来源的命名均来自研究生院网站标题。官网改版后，当前支持 noti\\_zs、noti、news、py、xw、bszs\\_zszt、sszs\\_zszt 和 zsjz\\_zszt；其余旧栏目没有可验证的对应列表。
-最常用的几项有 “通知公告\\_招生”、“通知公告”、“博士招生 - 招生专题”、“硕士招生 - 招生专题”。
+文章来源的命名均来自研究生院网站标题。官网改版后，当前支持 noti_zs、noti、news、py、xw、bszs_zszt、sszs_zszt 和 zsjz_zszt；其余旧栏目没有可验证的对应列表。
+最常用的几项有 “通知公告_招生”、“通知公告”、“博士招生 - 招生专题”、“硕士招生 - 招生专题”。
 :::`,
 };
 
@@ -81,13 +80,12 @@ async function handler(ctx) {
             return {
                 title: $item.find('.timeListPartnerTitle').text(),
                 link: new URL($item.find('a').attr('href')!, link).href,
-                pubDate: timezone(parseDate($item.find('.subListTime').text()), 8),
+                pubDate: parseDate($item.find('.subListTime').text(), 8),
             };
         });
-    const selectedList = list;
     return {
         title: `${section.name}${title}`,
         link,
-        item: await Promise.all(selectedList.map((item) => getItem(item))),
+        item: await Promise.all(list.map((item) => getItem(item))),
     };
 }

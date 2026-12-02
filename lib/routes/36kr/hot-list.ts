@@ -1,8 +1,9 @@
+import { config } from '@/config';
 import InvalidParameterError from '@/errors/types/invalid-parameter';
 import type { Route } from '@/types';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
 import { getRouteLimit } from '@/utils/route-limit';
+import { parseDate } from '@/utils/time';
 
 import { getWafTokenId, ProcessItem, rootUrl } from './utils';
 
@@ -74,11 +75,10 @@ async function handler(ctx) {
     const response = await got({
         method: 'get',
         url: currentUrl,
-        headers: wafTokenId
-            ? {
-                  Cookie: `_waftokenid=${wafTokenId}`,
-              }
-            : undefined,
+        headers: {
+            'User-Agent': config.ua,
+            ...(wafTokenId && { Cookie: `_waftokenid=${wafTokenId}` }),
+        },
     });
 
     const data = getProperty(JSON.parse(response.data.match(/window.initialState=(\{.*\})/)[1]), categories[category].key);

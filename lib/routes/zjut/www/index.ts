@@ -4,8 +4,7 @@ import pMap from 'p-map';
 import type { Data, Route } from '@/types';
 import cache from '@/utils/cache';
 import ofetch from '@/utils/ofetch';
-import { parseDate } from '@/utils/parse-date';
-import timezone from '@/utils/timezone';
+import { parseDate } from '@/utils/time';
 
 const rootUrl = 'https://www.zjut.edu.cn/';
 const host = 'www.zjut.edu.cn';
@@ -33,15 +32,15 @@ export const route: Route = {
             target: '/www/:type',
         },
     ],
-    description: `| 板块       | 参数       |
-| ---------- | ---------- |
-| 学术动态   | xsdt\\_4662 |
-| 三创・人物 | 4527       |
-| 通知公告   | 4528       |
-| 美誉工大   | 5389       |
-| 智库工大   | 5390       |
-| 工大校历   | 4520       |
-| 校区班车   | xqbc       |`,
+    description: `| 板块       | 参数      |
+| ---------- | --------- |
+| 学术动态   | xsdt_4662 |
+| 三创・人物 | 4527      |
+| 通知公告   | 4528      |
+| 美誉工大   | 5389      |
+| 智库工大   | 5390      |
+| 工大校历   | 4520      |
+| 校区班车   | xqbc      |`,
 };
 
 async function handler(ctx): Promise<Data> {
@@ -63,9 +62,7 @@ async function handler(ctx): Promise<Data> {
                 } else if (!link.startsWith('http')) {
                     link = rootUrl.slice(0, -1) + link;
                 }
-                const dateText = cheerioItem.find('.news_meta').text();
-                const date = dateText.trim() ? parseDate(dateText) : undefined;
-                const pubDate = date && !Number.isNaN(date.getTime()) ? timezone(date, 8) : undefined;
+                const pubDate = parseDate(cheerioItem.find('.news_meta').text(), 8);
 
                 return {
                     title,

@@ -6,8 +6,7 @@ import InvalidParameterError from '@/errors/types/invalid-parameter';
 import type { DataItem, Language, Route } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
-import timezone from '@/utils/timezone';
+import { parseDate } from '@/utils/time';
 
 const titles = {
     title: {
@@ -83,15 +82,15 @@ export const route: Route = {
     url: 'www.chp.gov.hk/',
     description: `Category
 
-| Important Topics | Press Releases     | Response Level | Periodicals & Publications | Health Notice |
-| ---------------- | ------------------ | -------------- | -------------------------- | ------------- |
-| important\\_ft    | press\\_data\\_index | ResponseLevel  | publication                | HealthAlert   |
+| Important Topics | Press Releases   | Response Level | Periodicals & Publications | Health Notice |
+| ---------------- | ---------------- | -------------- | -------------------------- | ------------- |
+| important_ft     | press_data_index | ResponseLevel  | publication                | HealthAlert   |
 
 Language
 
 | English | 中文简体 | 中文繁體 |
 | ------- | -------- | -------- |
-| en      | zh\\_cn   | zh\\_tw   |`,
+| en      | zh_cn    | zh_tw    |`,
 };
 
 async function handler(ctx) {
@@ -129,7 +128,7 @@ async function handler(ctx) {
 
         return {
             link,
-            pubDate: item.PublishDate ? timezone(parseDate(item.PublishDate), 8) : undefined,
+            pubDate: parseDate(item.PublishDate, 8),
             description: item[`Content_${language}`] ?? '',
             title: sanitizeHtml(item[`Title_${language}`] ?? '', { allowedTags: [], allowedAttributes: {} }),
         };

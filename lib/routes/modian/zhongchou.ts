@@ -4,7 +4,7 @@ import pMap from 'p-map';
 import type { DataItem, Route } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
-import { parseDateInTimezone } from '@/utils/parse-date-in-timezone';
+import { parseDate } from '@/utils/time';
 
 export const route: Route = {
     path: '/zhongchou/:category?/:sort?/:status?',
@@ -33,9 +33,9 @@ export const route: Route = {
 
 排序
 
-| 最新上线  | 金额最高   | 评论最多     |
-| --------- | ---------- | ------------ |
-| top\\_time | top\\_money | top\\_comment |
+| 最新上线 | 金额最高  | 评论最多    |
+| -------- | --------- | ----------- |
+| top_time | top_money | top_comment |
 
 状态
 
@@ -88,7 +88,7 @@ async function handler(ctx) {
                 const startTime = detailResponse.data.match(/realtime_sync\.pro_time\('(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})', '\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}'\);/);
 
                 const date = startTime?.[1] || content('.start-time h3').text() || content('h3[start_time]').attr('start_time');
-                const pubDate = date ? parseDateInTimezone(date, 8) : undefined;
+                const pubDate = parseDate(date, 8);
 
                 const author = content('span[data-nickname]').text();
                 const description = `<img src="${content('#big_logo').attr('src')}"><br>` + content('.center-top').html() + content('#my_back_info').html() + content('#cont_match_htmlstr').html();

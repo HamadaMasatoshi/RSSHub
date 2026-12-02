@@ -3,11 +3,10 @@ import { load } from 'cheerio';
 import type { DataItem, Language, Route } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
 import { getRouteLimit } from '@/utils/route-limit';
-import timezone from '@/utils/timezone';
+import { parseDate } from '@/utils/time';
 
-export const handler = async (ctx) => {
+const handler = async (ctx) => {
     const { category = 'xwdt' } = ctx.req.param();
     const limit = getRouteLimit(ctx, 20);
 
@@ -31,15 +30,20 @@ export const handler = async (ctx) => {
 
             return {
                 title,
-                pubDate: timezone(parseDate($item.find('div.crq').text()), 8),
+                pubDate: parseDate($item.find('div.crq').text(), 8),
                 link: new URL(a.prop('href')!, currentUrl).href,
                 language,
             };
         });
 
     items = await Promise.all(
-        items.map((item) =>
-            cache.tryGet(item.link!, async () => {
+        items.map((item) => {
+            // some entries link straight to pdf or docx attachments, keep the list item for those
+            if (!item.link!.endsWith('.html')) {
+                return item;
+            }
+
+            return cache.tryGet(item.link!, async () => {
                 const { data: detailResponse } = await got(item.link);
 
                 const $$ = load(detailResponse);
@@ -51,7 +55,7 @@ export const handler = async (ctx) => {
 
                 item.title = title;
                 item.description = description;
-                item.pubDate = timezone(parseDate($$('div.connewstis-time').text().split(/：/).pop()!), 8);
+                item.pubDate = parseDate($$('div.connewstis-time').text().split(/：/).pop()!, 8);
                 item.content = {
                     html: description,
                     text: $$('div.concrczw').text(),
@@ -61,8 +65,8 @@ export const handler = async (ctx) => {
                 item.language = language;
 
                 return item;
-            })
-        )
+            });
+        })
     );
 
     const author = $('title').text();

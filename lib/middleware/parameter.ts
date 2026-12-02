@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-
 import type { CheerioAPI } from 'cheerio';
 import { load } from 'cheerio';
 import type { Element } from 'domhandler';
@@ -14,11 +12,13 @@ import InvalidParameterError from '@/errors/types/invalid-parameter';
 import type { Data, DataItem } from '@/types';
 import { extractAttachments, getImageMimeType } from '@/utils/attachments';
 import cache from '@/utils/cache';
+import { sha256 } from '@/utils/hash';
 import type { LinkResolver } from '@/utils/link-resolver';
 import { createLinkResolver } from '@/utils/link-resolver';
 import markdownit from '@/utils/markdown-it';
 import { parse as parseFulltext } from '@/utils/mercury';
 import ofetch from '@/utils/ofetch';
+import { compareDates, toInstant, toRFC822 } from '@/utils/time';
 
 // filters run synchronously, and matching with re2 costs up to program size * text length
 const MAX_FILTER_LENGTH = 1024;
@@ -29,6 +29,8 @@ const MAX_FILTER_TIME = 1000; // milliseconds spent on all filters of a request
 const md = markdownit({
     html: true,
 });
+
+const toEpochMilliseconds = (date: DataItem['pubDate']) => (date && toInstant(date)?.epochMilliseconds) || 0;
 
 const removeImages = ($: CheerioAPI) => {
     $('img, picture').remove();
@@ -74,7 +76,7 @@ const getAiCompletion = async (prompt: string, text: string) => {
 
 // the content cache is shared by every route and client, so key the completion on what it is
 // generated from (prompt + text) rather than on item.link, which any feed can reuse with other text
-const getAiCacheKey = (type: 'title' | 'description', prompt: string, text: string) => `openai:${type}:${createHash('sha256').update(prompt).update('\0').update(text).digest('hex')}`;
+const getAiCacheKey = (type: 'title' | 'description', prompt: string, text: string) => `openai:${type}:${sha256(`${prompt}\0${text}`)}`;
 
 // the same limit Mercury applies to the pages it fetches itself
 const FULLTEXT_MAX_LENGTH = 5 * 1024 * 1024;
@@ -128,7 +130,7 @@ const middleware: MiddlewareHandler = async (ctx, next) => {
         // sort items
         const sorted = ctx.req.query('sorted');
         if (sorted === undefined ? data.sortItems !== false : sorted !== 'false') {
-            data.item = data.item.toSorted((a: DataItem, b: DataItem) => +new Date(b.pubDate || 0) - +new Date(a.pubDate || 0));
+            data.item = data.item.toSorted((a: DataItem, b: DataItem) => compareDates(b.pubDate, a.pubDate));
         }
 
         const hideImages = ctx.req.query('show_image') === 'false';
@@ -151,8 +153,8 @@ const middleware: MiddlewareHandler = async (ctx, next) => {
 
             // handle pubDate
             if (item.pubDate) {
-                const date = new Date(item.pubDate);
-                item.pubDate = Number.isNaN(date.getTime()) ? undefined : date.toUTCString();
+                const instant = toInstant(item.pubDate);
+                item.pubDate = instant && toRFC822(instant);
             }
 
             // handle link
@@ -269,7 +271,7 @@ const middleware: MiddlewareHandler = async (ctx, next) => {
             return item;
         };
 
-        data.item = await Promise.all(data.item.map((itm) => handleItem(itm)));
+        data.item = data.item.map((itm) => handleItem(itm));
 
         // filter
         const engine = config.feature.filter_regex_engine;
@@ -304,9 +306,9 @@ const middleware: MiddlewareHandler = async (ctx, next) => {
             }
             return regex;
         };
-        const filterStart = Date.now();
+        const filterStart = performance.now();
         const testRegex = (regex: ReturnType<typeof compileRegex>, str: string) => {
-            if (Date.now() - filterStart > MAX_FILTER_TIME) {
+            if (performance.now() - filterStart > MAX_FILTER_TIME) {
                 throw new InvalidParameterError('Invalid filter: takes too long on this feed, please simplify it.');
             }
             if (regex instanceof RE2JS) {
@@ -392,11 +394,11 @@ const middleware: MiddlewareHandler = async (ctx, next) => {
         }
 
         if (ctx.req.query('filter_time')) {
-            const now = Date.now();
+            const now = Temporal.Now.instant().epochMilliseconds;
             data.item = data.item.filter(({ pubDate }) => {
                 let isFilter = true;
                 try {
-                    isFilter = !pubDate || now - new Date(pubDate).getTime() <= Number.parseInt(ctx.req.query('filter_time')!) * 1000;
+                    isFilter = !pubDate || now - toEpochMilliseconds(pubDate) <= Number.parseInt(ctx.req.query('filter_time')!) * 1000;
                 } catch {
                     // no-empty
                 }
@@ -480,7 +482,7 @@ const middleware: MiddlewareHandler = async (ctx, next) => {
                         // handle title
                         else if (config.openai.inputOption === 'title' && item.title) {
                             const title = await cache.tryGet(getAiCacheKey('title', config.openai.promptTitle, item.title), async () => {
-                                const title = convert(item.title!);
+                                const title = convert(item.title);
                                 return await getAiCompletion(config.openai.promptTitle, title);
                             });
                             // replace the title
@@ -491,7 +493,7 @@ const middleware: MiddlewareHandler = async (ctx, next) => {
                         // handle both
                         else if (config.openai.inputOption === 'both' && item.title && item.description) {
                             const title = await cache.tryGet(getAiCacheKey('title', config.openai.promptTitle, item.title), async () => {
-                                const title = convert(item.title!);
+                                const title = convert(item.title);
                                 return await getAiCompletion(config.openai.promptTitle, title);
                             });
                             // replace the title

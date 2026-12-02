@@ -4,7 +4,7 @@ import pMap from 'p-map';
 import type { DataItem, Route } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
+import { parseDate } from '@/utils/time';
 
 export const route: Route = {
     path: '/:category?',
@@ -22,9 +22,9 @@ export const route: Route = {
     name: '通知',
     maintainers: ['TonyRL'],
     handler,
-    description: `| 交易通知     | 政策规定             | 业务通知          |
-| ------------ | -------------------- | ----------------- |
-| zonghezixun3 | zhengceguiding\\_list | yewutongzhi\\_list |`,
+    description: `| 交易通知     | 政策规定            | 业务通知         |
+| ------------ | ------------------- | ---------------- |
+| zonghezixun3 | zhengceguiding_list | yewutongzhi_list |`,
 };
 
 async function handler(ctx) {
