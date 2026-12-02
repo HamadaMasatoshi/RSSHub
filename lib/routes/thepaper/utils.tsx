@@ -7,13 +7,14 @@ import cache from '@/utils/cache';
 import ofetch from '@/utils/ofetch';
 import { parseDate, parseRelativeDate } from '@/utils/time';
 
+const toValidDate = (value: unknown): Date | undefined => (value instanceof Date && !Number.isNaN(value.getTime()) ? value : undefined);
+
 export const parseSourceDate = (value?: string | number) => {
     if (value === undefined || value === '') {
         return;
     }
     const sourceValue = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(value) ? `${value.replace(' ', 'T')}+08:00` : value;
-    const date = parseDate(sourceValue);
-    return Number.isNaN(date.getTime()) ? undefined : date;
+    return toValidDate(parseDate(sourceValue));
 };
 
 const defaultRssItem = (item) => ({
@@ -57,8 +58,7 @@ async function processItem(item, ctx) {
     }
     let pubDate = parseSourceDate(item.pubTimeLong) ?? parseSourceDate(contentDetail.publishTime);
     if (!pubDate && contentDetail.pubTime) {
-        const relativeDate = parseRelativeDate(contentDetail.pubTime);
-        pubDate = Number.isNaN(relativeDate.getTime()) ? undefined : relativeDate;
+        pubDate = toValidDate(parseRelativeDate(contentDetail.pubTime));
     }
     const rssItem: DataItem = {
         title: contentDetail.name || contentDetail.shareName,
