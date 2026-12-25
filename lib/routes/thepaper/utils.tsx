@@ -77,7 +77,7 @@ async function processItem(item, ctx) {
 
 export default {
     ProcessItem: processItem,
-    ChannelIdToName: (nodeId, nextData) => nextData.props.appProps.menu.channelList.find((c) => c.nodeId.toString() === nodeId.toString()).name,
+    ChannelIdToName: (nodeId, nextData) => nextData.props.appProps.menu.channelList.flatMap((c) => [c, ...(c.childNodeList || [])]).find((c) => c.nodeId.toString() === nodeId.toString())?.name,
     ListIdToName: (listId, nextData) => nextData.props.appProps.menu.channelList.flatMap((c) => c.childNodeList || []).find((l) => l.nodeId.toString() === listId.toString())?.name,
     ExtractLogo: ($: CheerioAPI) => {
         const source = $('img.imageCover').attr('src');

@@ -61,6 +61,7 @@ const getArchive = async (region, limit, tags?: string[], providerId?) => {
             params.append('tag', tag);
         }
     }
+
     const { data: response } = await got(`https://tw-gw-news.media.yahoo.com/api/v1/gql/saved_query?${params.toString()}`);
     return response.data.stream.contents;
 };
@@ -100,6 +101,7 @@ const getStores = (region) =>
     cache.tryGet(`yahoo:${region}:stores`, async () => {
         const { data: response } = await got(`https://${region}.news.yahoo.com/archive`);
         const $ = load(response);
+
         const script = $('script:contains("pageBenjiConfig")').text();
         const rscText = script.match(/self\.__next_f\.push\(\[1,(".*")\]\)/)?.[1] ?? '""';
         const row = JSON.parse(rscText)
@@ -110,6 +112,7 @@ const getStores = (region) =>
         if (!stores) {
             throw new Error(`Unable to locate stores data for region ${region}`);
         }
+
         return stores;
     });
 
@@ -150,19 +153,21 @@ async function fetchItem(link: string, title?: string) {
     const ldJson = JSON.parse($('script[type="application/ld+json"]:contains(\'"@type":"NewsArticle"\')').text() || '{}');
     const author = ldJson.author?.name;
     const body = $('.atoms').length ? $('.atoms') : $('.article-detail').length ? $('.article-detail') : $('.bodyItems-wrapper');
+
     body.find('noscript, .recommendation-contents, .text-gandalf, [id^="sda-inbody-"], [data-testid="inarticle-ad"]').remove();
     // remove padding
     body.find('.caas-figure-with-pb, .caas-img-container').each((_, ele) => {
         const $ele = $(ele);
         $ele.removeAttr('style');
     });
+
     body.find('img').each((_, ele) => {
         const $ele = $(ele);
         let dataSrc = $ele.attr('data-src');
         if (dataSrc) {
             const match = dataSrc.match(/.*--\/.*--\/(.*)/);
             if (match?.[1]) {
-                dataSrc = match?.[1];
+                dataSrc = match[1];
             }
             $ele.attr('src', dataSrc);
             $ele.removeAttr('data-src');
@@ -175,6 +180,7 @@ async function fetchItem(link: string, title?: string) {
         if ($ele.data('type') !== 'youtube') {
             return;
         }
+
         const videoId = getYoutubeVideoId($ele.find('blockquote').attr('data-src'));
         if (!videoId) {
             return;

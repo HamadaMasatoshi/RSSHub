@@ -5,6 +5,7 @@ import ofetch from '@/utils/ofetch';
 
 import { TWITTER_USER_CACHE_EXPIRE } from '../../utils';
 import type { ApiParams } from '../web-api/utils';
+import guestApi from './guest';
 import type { SerovalValue } from './seroval';
 import { readSeroval } from './seroval';
 
@@ -15,6 +16,9 @@ import { readSeroval } from './seroval';
  * reposts or replies. A post page (x.com/i/status/<id>) has the post and some of its replies. The pages carry the
  * GraphQL responses of x.com as seroval stream messages, which are read without evaluating them, and the posts in them
  * are converted to the legacy shape that ProcessFeed reads.
+ *
+ * Since 2026-12-18 x.com renders these pages in the browser (`"isSsrDisabled":true`), so they carry no posts. Then the
+ * posts are read through the GraphQL API with a guest token, as x.com's own client does (see ./guest.ts).
  */
 
 interface User {
@@ -27,6 +31,13 @@ interface User {
 interface Media {
     indices?: number[];
     original_info?: { width?: number; height?: number };
+}
+
+interface Article {
+    title?: string;
+    content_state?: { blocks?: object[]; entityMap?: object };
+    plain_text?: string;
+    preview_text?: string;
 }
 
 interface Tweet {
@@ -43,6 +54,7 @@ interface Tweet {
     url_entities?: object[];
     mention_entities?: object[];
     media_entities2?: Media[];
+    article?: Article & { article_results?: { result?: Article } };
     note_tweet?: { note_tweet_results?: { result?: { text?: string; entity_set?: Partial<Entities> } } };
     core?: { user_results?: { result?: User } };
     quoted_tweet_results?: { result?: Tweet };
@@ -120,6 +132,7 @@ interface LegacyTweet {
     in_reply_to_status?: LegacyTweet;
     is_quote_status: boolean;
     quoted_status: LegacyTweet | undefined;
+    article?: Article;
 }
 
 const baseUrl = 'https://x.com';
@@ -243,6 +256,11 @@ const getMediaLink = (text: string[], indices: Media['indices']) => {
     return link.startsWith('https://t.co/') ? link : '';
 };
 
+const extractArticle = (raw: Tweet['article']): Article | undefined => {
+    const article = raw?.article_results ? raw.article_results.result : raw;
+    return article && typeof article === 'object' && (article.title || article.content_state || article.plain_text || article.preview_text) ? article : undefined;
+};
+
 /** Converts a post to the legacy shape that ProcessFeed reads */
 const toLegacyTweet = (tweet: Tweet, withQuote = true): LegacyTweet => {
     const details = tweet.details ?? {};
@@ -254,6 +272,7 @@ const toLegacyTweet = (tweet: Tweet, withQuote = true): LegacyTweet => {
         url: getMediaLink(codePoints, item.indices),
         sizes: { large: { w: item.original_info?.width, h: item.original_info?.height } },
     }));
+    const article = extractArticle(tweet.article);
     // Long posts carry their full text separately, with entities of their own
     const note = tweet.note_tweet?.note_tweet_results?.result;
     const longPost = typeof note?.text === 'string' && note.entity_set ? { text: note.text, entities: note.entity_set } : undefined;
@@ -294,6 +313,7 @@ const toLegacyTweet = (tweet: Tweet, withQuote = true): LegacyTweet => {
         in_reply_to_screen_name: tweet.reply_to_user_results?.result?.core?.screen_name,
         is_quote_status: Boolean(quoted),
         quoted_status: quoted && toLegacyTweet(quoted, false),
+        ...(article && { article }),
     };
 };
 
@@ -344,20 +364,23 @@ const getUser = (id: string) =>
         `twitter:logged-out:user:${id}`,
         async () => {
             const { user } = await getProfilePage(id);
-            if (!user) {
-                throw new Error(`x.com shows logged-out visitors no posts of ${id} to read the profile from`);
-            }
-            return user;
+            // A page without posts has no profile either; ask the GraphQL API as a guest
+            return user ?? (await guestApi.getUser(id));
         },
         TWITTER_USER_CACHE_EXPIRE
     );
 
 const getUserTweets = async (id: string) => {
     const { tweets } = await getProfilePage(id);
-    if (!tweets) {
+    if (tweets) {
+        return tweets;
+    }
+    // The page carries no timeline; ask the GraphQL API as a guest
+    const userId = id.startsWith('+') ? id.slice(1) : (await getUser(id)).id_str;
+    if (!userId) {
         throw new Error(`x.com shows logged-out visitors no timeline of ${id}; the account may be protected, suspended or unavailable`);
     }
-    return tweets;
+    return guestApi.getUserTweets(userId);
 };
 
 const getUserTweet = async (_id: string, params?: ApiParams) => {
@@ -366,6 +389,10 @@ const getUserTweet = async (_id: string, params?: ApiParams) => {
         throw new Error(`Invalid post ID: ${status}`);
     }
     const tweets = await cache.tryGet(`twitter:logged-out:status:${status}`, async () => parseStatusPage(await fetchPage(`/i/status/${status}`), status), config.cache.routeExpire, false);
+    if (tweets.length === 0) {
+        // The page carries no posts; ask the GraphQL API as a guest, which links replies to their posts itself
+        return guestApi.getTweet(status);
+    }
     // Replies point to the posts they answer, for includeReplyContext
     const tweetsById = new Map(tweets.map((tweet) => [tweet.id_str, tweet]));
     for (const tweet of tweets) {

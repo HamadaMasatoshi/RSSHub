@@ -1,180 +1,22 @@
-import type { Cheerio, CheerioAPI } from 'cheerio';
-import { load } from 'cheerio';
-import type { Element } from 'domhandler';
 import type { Context } from 'hono';
 import { renderToString } from 'hono/jsx/dom/server';
 
 import type { Data, DataItem, Route } from '@/types';
 import ofetch from '@/utils/ofetch';
+import { parseDate } from '@/utils/time';
 
-/**
- * Resource type resolved from a download link
- */
-interface ResolvedLinkType {
-    /** Display name of the resource type (magnet, ed2k, a specific cloud drive, or the generic cloud drive fallback) */
+import type { ApiEpisodeItem, ApiResource } from './utils';
+import { DownloadList, normalizeMultilineText, parseEpisodeDownloads, ROOT_URL } from './utils';
+
+interface ResourceSeasonGroup {
+    season: string;
     label: string;
-    /** Link protocol category */
-    type: 'magnet' | 'ed2k' | 'pan';
+    items?: ApiEpisodeItem[];
 }
 
-/**
- * A parsed download link
- */
-interface DownloadLinkEntity {
-    /** Display name of the resource type */
-    label: string;
-    /** Download URL */
-    href: string;
-    /** Extraction password (empty string when there is none) */
-    password: string;
-    /** Link protocol category */
-    type: 'magnet' | 'ed2k' | 'pan';
-}
-
-/**
- * Metadata shared by the whole drama
- */
-interface DramaMetadataEntity {
-    /** Drama title */
-    title: string;
-    /** Cover image URL */
-    image?: string;
-    /** Plain-text channel description */
-    description: string;
-}
-
-/**
- * Identify the resource type and cloud drive name from the link protocol and hostname
- * @param href Download URL
- * @returns Display name and protocol category
- */
-function resolveDownloadLink(href: string): ResolvedLinkType {
-    if (/^magnet:\?/i.test(href)) {
-        return { label: '磁力', type: 'magnet' };
-    }
-
-    if (/^ed2k:\/\//i.test(href)) {
-        return { label: 'ed2k', type: 'ed2k' };
-    }
-
-    try {
-        const hostname = new URL(href).hostname.toLowerCase();
-
-        if (hostname === 'baidu.com' || hostname.endsWith('.baidu.com')) {
-            return { label: '百度网盘', type: 'pan' };
-        }
-        if (hostname === 'xunlei.com' || hostname.endsWith('.xunlei.com')) {
-            return { label: '迅雷云盘', type: 'pan' };
-        }
-        if (hostname === 'weiyun.com' || hostname.endsWith('.weiyun.com')) {
-            return { label: '腾讯微云', type: 'pan' };
-        }
-    } catch {
-        // Links that are not valid URLs fall back to the generic cloud drive type
-    }
-
-    return { label: '网盘', type: 'pan' };
-}
-
-/**
- * Render the download links as "label: link" list items, adding the password when there is one
- * @param entities Parsed download links
- * @returns Item description HTML
- */
-function renderDownloadList(entities: DownloadLinkEntity[]): string {
-    return renderToString(
-        <ul>
-            {entities.map((entity) => (
-                <li>
-                    {entity.label}：<a href={entity.href}>{entity.href}</a>
-                    {entity.password ? (
-                        <>
-                            {' '}
-                            密码：<code>{entity.password}</code>
-                        </>
-                    ) : null}
-                </li>
-            ))}
-        </ul>
-    );
-}
-
-/**
- * Turn <br> tags into line breaks and return normalized plain text. Changes the element in place.
- * @param $element Element to read
- * @returns Cleaned plain text
- */
-function extractCleanText($element: Cheerio<Element>): string {
-    $element.find('br').replaceWith('\n');
-    return $element
-        .text()
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .join('\n');
-}
-
-/**
- * Parse the drama title, cover image and channel description, with fallbacks
- * @param $ Cheerio instance of the page
- * @param id Drama ID
- * @returns Metadata shared by the whole drama
- */
-function extractDramaMetadata($: CheerioAPI, id: string): DramaMetadataEntity {
-    // 1. Title
-    const title =
-        $('.resource_title h2').first().text().trim() ||
-        $('title')
-            .text()
-            .replace(/[_-]\s*追新番.*$/, '')
-            .trim() ||
-        `追新番 ${id}`;
-
-    // 2. Cover image
-    const image = $('.resource_content .image img').first().attr('src')?.trim();
-
-    // 3. Update status remark
-    const remark = $('.resource_title .remark').first().text().trim();
-
-    // 4. Basic info (li items first, falling back to p paragraphs)
-    const $infoNodes = $('.resource_content .info li').length ? $('.resource_content .info li') : $('.resource_content .info p');
-    const infoLines = $infoNodes
-        .toArray()
-        .map((node) => $(node).text().replaceAll(/\s+/g, ' ').trim())
-        .filter(Boolean);
-
-    // 5. Synopsis (fallbacks: .intro_text -> .resource_intro -> meta description)
-    let intro = extractCleanText($('.resource_intro .intro_text').first());
-
-    if (!intro && $('.resource_intro').length) {
-        const $resourceIntro = $('.resource_intro').first();
-        $resourceIntro.find('.intro_title').remove();
-        intro = extractCleanText($resourceIntro);
-    }
-
-    if (!intro) {
-        intro = $('meta[name="description"]').attr('content')?.trim() || $('meta[property="og:description"]').attr('content')?.trim() || '';
-    }
-
-    // 6. Join into a plain-text channel description, with a final fallback when everything is missing
-    const sections: string[] = [];
-    if (remark) {
-        sections.push(`状态：${remark}`);
-    }
-    if (infoLines.length > 0) {
-        sections.push(infoLines.join('\n'));
-    }
-    if (intro) {
-        sections.push(`剧情简介：\n${intro}`);
-    }
-
-    const description = sections.length > 0 ? sections.join('\n\n') : `${title} - 追新番剧集更新列表`;
-
-    return {
-        title,
-        image,
-        description,
-    };
+interface ResourceDetailResponse {
+    resource?: ApiResource;
+    seasons?: ResourceSeasonGroup[];
 }
 
 export const route: Route = {
@@ -204,91 +46,65 @@ export const route: Route = {
 };
 
 /**
- * Fetch the drama detail page and parse each episode's download links by link protocol and hostname
+ * Fetch the drama detail API and parse each episode's download links by link protocol and hostname
  */
 async function handler(ctx: Context): Promise<Data> {
     const { id } = ctx.req.param();
-    const baseUrl = 'https://www.fanxinzhui.com';
-    const currentUrl = `${baseUrl}/rr/${id}`;
+    const currentUrl = `${ROOT_URL}/rr/${id}`;
 
-    // Fetch the drama detail page
-    const response = await ofetch(currentUrl);
-    const $ = load(response);
+    // Ignore the unrelated `related` recommendations returned alongside the target drama
+    const response = await ofetch<ResourceDetailResponse>(`${ROOT_URL}/api/v1/resources/${id}`);
+    const resource = response.resource!;
+    const title = resource.cnname;
+    const remark = resource.remark?.trim();
+    const categories = resource.categories ?? [];
+    const director = resource.director?.trim();
+    const writer = resource.writer?.trim();
+    const actor = resource.actor?.trim();
+    const intro = normalizeMultilineText(resource.intro!);
 
-    // Parse the title, cover image and channel description
-    const metadata = extractDramaMetadata($, id);
+    const items: DataItem[] = (response.seasons ?? [])
+        .flatMap((seasonGroup) => seasonGroup.items ?? [])
+        .map((episode) => {
+            const episodeTitle = episode.item_name?.trim();
+            const downloadEntities = parseEpisodeDownloads(episode.downloads);
+            const realMagnetLink = downloadEntities.find((entity) => entity.href.startsWith('magnet:?'))?.href;
 
-    // Each episode in the resource list
-    const items: DataItem[] = $('ul.item_list > li')
-        .toArray()
-        .map((elem) => {
-            const $item = $(elem);
-
-            // Season and episode number (e.g. S25E06) and the full episode file name
-            const season = $item.find('span.season').first().text().trim();
-            const episodeName = $item.find('span.item').first().text().trim();
-            const episodeTitle = episodeName || season;
-
-            if (!episodeTitle) {
-                return null;
-            }
-
-            // Parse every download link of this episode by link protocol and hostname
-            const downloadEntities: DownloadLinkEntity[] = [];
-            let realMagnetLink = '';
-
-            $item.find('p.way > span').each((_, spanElem) => {
-                const $span = $(spanElem);
-                const $anchor = $span.find('a:not(.password)').first();
-                const href = $anchor.attr('href')?.trim() || '';
-
-                if (!href || /^javascript:/i.test(href)) {
-                    return;
-                }
-
-                const resolved = resolveDownloadLink(href);
-                const password = $span.find('a.password, .password').first().text().trim();
-
-                if (resolved.type === 'magnet' && !realMagnetLink) {
-                    realMagnetLink = href;
-                }
-
-                downloadEntities.push({
-                    label: resolved.label,
-                    href,
-                    password,
-                    type: resolved.type,
-                });
-            });
-
-            // Build the GUID from page URL + episode number + file name so it stays stable and unique when one episode has several qualities
-            const guidSuffix = season ? `${season}-${episodeTitle}` : episodeTitle;
-
-            const itemData: DataItem = {
-                title: episodeTitle,
+            return {
+                title: episodeTitle!,
                 link: currentUrl,
-                guid: `${currentUrl}#${guidSuffix}`,
+                // Build the GUID from page URL + episode number + file name so it stays stable and unique when one episode has several qualities
+                guid: `${currentUrl}#${episode.season_episode}-${episodeTitle}`,
+                pubDate: parseDate(episode.created_at!),
+                updated: parseDate(episode.updated_at!),
+                category: categories.length > 0 ? categories : undefined,
+                description: downloadEntities.length > 0 ? renderToString(<DownloadList entities={downloadEntities} />) : undefined,
+                // Add a BT enclosure only when there is a real magnet:? link
+                enclosure_url: realMagnetLink,
+                enclosure_type: realMagnetLink && 'application/x-bittorrent',
             };
-
-            if (downloadEntities.length > 0) {
-                itemData.description = renderDownloadList(downloadEntities);
-            }
-
-            // Add a BT enclosure only when there is a real magnet:? link
-            if (realMagnetLink) {
-                itemData.enclosure_url = realMagnetLink;
-                itemData.enclosure_type = 'application/x-bittorrent';
-            }
-
-            return itemData;
-        })
-        .filter((item): item is DataItem => item !== null);
+        });
 
     return {
-        title: `${metadata.title} - 追新番`,
+        title: `${title} - 追新番`,
         link: currentUrl,
-        description: metadata.description,
-        image: metadata.image,
+        description: [
+            remark && `状态：${remark}`,
+            [
+                `英文名：${resource.enname}`,
+                categories.length > 0 && `类型：${categories.join('/')}`,
+                `首播日期：${[resource.release_year, resource.release_day].join('-')}`,
+                director && `导演：${director}`,
+                writer && `编剧：${writer}`,
+                actor && `主演：${actor}`,
+            ]
+                .filter(Boolean)
+                .join('\n'),
+            intro && `剧情简介：\n${intro}`,
+        ]
+            .filter(Boolean)
+            .join('\n\n'),
+        image: resource.poster_thumbs?.original,
         language: 'zh-CN' as const,
         item: items,
     };

@@ -76,8 +76,10 @@ interface PulseCommitter {
 
 async function handler(ctx) {
     const { user, repo, period } = ctx.req.param();
+
     const periods = ['daily', 'halfweekly', 'weekly', 'monthly'];
     const pulsePeriod = periods.includes(period) ? period : periods[2];
+
     const baseUrl = 'https://github.com';
     const link = `${baseUrl}/${user}/${repo}/pulse/${pulsePeriod}`;
     const { data: pulsePage } = await got(link);
@@ -123,7 +125,7 @@ async function handler(ctx) {
                             {diffstat.authorsWithCommits} authors made {diffstat.masterCommits} commits to {diffstat.defaultBranch} and {diffstat.totalCommits} commits across all branches.
                             {diffstat.filesChanged} files changed with {diffstat.additions} additions and {diffstat.deletions} deletions.
                         </p>
-                        <a href={new URL(diffstat.comparePathUrl, baseUrl).href}>Compare changes</a>
+                        {diffstat.comparePathUrl ? <a href={new URL(diffstat.comparePathUrl, baseUrl).href}>Compare changes</a> : null}
                         <ul>
                             {committers.map((committer) => (
                                 <li>
